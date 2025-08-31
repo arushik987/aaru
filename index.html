@@ -1323,6 +1323,17 @@
                 <p id="auth-error" style="color: var(--primary-red); margin-bottom: 15px; display: none;"></p>
                 <button type="submit" id="auth-submit-btn" style="background-color: var(--primary-red); color: white; width: 100%; margin-bottom: 10px;">Login</button>
                 <button type="button" id="toggle-auth-mode" style="background-color: var(--muted-color); color: white; width: 100%; margin-bottom: 10px;">Switch to Register</button>
+                
+                <!-- Google Sign-In Button -->
+                <button type="button" id="google-signin-btn" style="background-color: #4285f4; color: white; width: 100%; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+                    <i class="fab fa-google"></i>
+                    Continue with Google
+                </button>
+                
+                <!-- Resend Verification Email Button (Hidden by default) -->
+                <button type="button" id="resend-verification-btn" style="background-color: #17a2b8; color: white; width: 100%; margin-bottom: 10px; display: none;">
+                    <i class="fas fa-envelope"></i> Resend Verification Email
+                </button>
             </form>
             <button class="close-modal-btn" style="background-color: var(--muted-color); color: white; width: 100%;" onclick="document.getElementById('auth-modal').style.display = 'none';">Close</button>
         </div>
@@ -1373,16 +1384,16 @@
     </div>
 
     <script type="module">
-        // Firebase Configuration (Placeholder)
+        // Firebase Configuration
         const firebaseConfig = {
-  apiKey: "AIzaSyCYl_-KPX-kdmQ_I0ChUIEuAvaodoBcYsA",
-  authDomain: "chaudhary-kirana-store.firebaseapp.com",
-  databaseURL: "https://chaudhary-kirana-store-default-rtdb.firebaseio.com",
-  projectId: "chaudhary-kirana-store",
-  storageBucket: "chaudhary-kirana-store.firebasestorage.app",
-  messagingSenderId: "428536683335",
-  appId: "1:428536683335:web:faeccd540d66ed94abca62"
-};
+            apiKey: "AIzaSyCYl_-KPX-kdmQ_I0ChUIEuAvaodoBcYsA",
+            authDomain: "chaudhary-kirana-store.firebaseapp.com",
+            databaseURL: "https://chaudhary-kirana-store-default-rtdb.firebaseio.com",
+            projectId: "chaudhary-kirana-store",
+            storageBucket: "chaudhary-kirana-store.firebasestorage.app",
+            messagingSenderId: "428536683335",
+            appId: "1:428536683335:web:faeccd540d66ed94abca62"
+        };
 
         // Telegram Bot Configuration
         const TELEGRAM_BOT_TOKEN = '7119533193:AAGYRk2OO7D1xQAmeYeJA_FU7dPcrj35kGE';
@@ -1390,7 +1401,17 @@
 
         // Initialize Firebase
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-app.js";
-        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-auth.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            onAuthStateChanged, 
+            signOut, 
+            updateProfile,
+            sendEmailVerification,
+            GoogleAuthProvider,
+            signInWithPopup
+        } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-auth.js";
         import { getDatabase, ref, push, set, onValue, remove, update } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-database.js";
 
         // --- Telegram Bot Integration ---
@@ -1580,6 +1601,20 @@
             if (authError) {
                 authError.textContent = '';
                 authError.style.display = 'none';
+            }
+        }
+        
+        function showResendVerificationButton() {
+            const resendVerificationBtn = document.getElementById('resend-verification-btn');
+            if (resendVerificationBtn) {
+                resendVerificationBtn.style.display = 'block';
+            }
+        }
+        
+        function hideResendVerificationButton() {
+            const resendVerificationBtn = document.getElementById('resend-verification-btn');
+            if (resendVerificationBtn) {
+                resendVerificationBtn.style.display = 'none';
             }
         }
 
@@ -2461,16 +2496,30 @@
                 authForm.addEventListener('submit', async (e) => {
                     e.preventDefault();
                     hideAuthError();
+                    hideResendVerificationButton();
 
                     const email = authEmailInput.value;
                     const password = authPasswordInput.value;
-                    const name = authNameInput.value; // New
-                    const gender = authGenderSelect.value; // New
-                    const age = parseInt(authAgeInput.value); // New
+                    const name = authNameInput.value;
+                    const gender = authGenderSelect.value;
+                    const age = parseInt(authAgeInput.value);
 
                     if (isLoginMode) {
                         try {
-                            await signInWithEmailAndPassword(auth, email, password);
+                            const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                            const user = userCredential.user;
+                            
+                            // Check if email is verified for Email/Password login
+                            // Note: Google Sign-In users don't need email verification
+                            if (!user.emailVerified) {
+                                // Sign out immediately and show verification required message
+                                await signOut(auth);
+                                showAuthError('Please verify your email before logging in.');
+                                showResendVerificationButton();
+                                return;
+                            }
+                            
+                            // Email verified, proceed with login
                             document.getElementById('auth-modal').style.display = 'none';
                         } catch (error) {
                             showAuthError(error.message);
@@ -2491,6 +2540,9 @@
                                 displayName: name,
                             });
 
+                            // Send email verification
+                            await sendEmailVerification(user);
+
                             // Save additional user data to Realtime Database
                             const userProfileRef = ref(database, `users/${user.uid}/profile`);
                             await set(userProfileRef, {
@@ -2501,7 +2553,11 @@
                                 registrationDate: Date.now()
                             });
 
-                            document.getElementById('auth-modal').style.display = 'none';
+                            // Show verification message and sign out
+                            showAuthError('Verification email sent, please check your inbox.');
+                            await signOut(auth);
+                            
+                            // Don't close modal, let user see the message
                         } catch (error) {
                             showAuthError(error.message);
                         }
@@ -2514,6 +2570,56 @@
                 menuLoginLink.addEventListener('click', (e) => {
                     e.preventDefault();
                     document.getElementById('auth-modal').style.display = 'flex';
+                });
+            }
+            
+            // Set up Google Sign-In
+            const googleSignInBtn = document.getElementById('google-signin-btn');
+            if (googleSignInBtn) {
+                googleSignInBtn.addEventListener('click', async () => {
+                    try {
+                        hideAuthError();
+                        const provider = new GoogleAuthProvider();
+                        const result = await signInWithPopup(auth, provider);
+                        
+                        // Google Sign-In successful - no email verification required
+                        document.getElementById('auth-modal').style.display = 'none';
+                        
+                        // Save user data to database if it's a new user
+                        if (result._tokenResponse.isNewUser) {
+                            const user = result.user;
+                            const userProfileRef = ref(database, `users/${user.uid}/profile`);
+                            await set(userProfileRef, {
+                                email: user.email,
+                                name: user.displayName || 'Google User',
+                                registrationDate: Date.now(),
+                                signInMethod: 'google'
+                            });
+                        }
+                    } catch (error) {
+                        showAuthError('Google Sign-In failed: ' + error.message);
+                    }
+                });
+            }
+            
+            // Set up Resend Verification Email button
+            const resendVerificationBtn = document.getElementById('resend-verification-btn');
+            if (resendVerificationBtn) {
+                resendVerificationBtn.addEventListener('click', async () => {
+                    try {
+                        const email = authEmailInput.value;
+                        const password = authPasswordInput.value;
+                        
+                        // Re-authenticate to send verification email
+                        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                        await sendEmailVerification(userCredential.user);
+                        await signOut(auth);
+                        
+                        showAuthError('Verification email resent, please check your inbox.');
+                        hideResendVerificationButton();
+                    } catch (error) {
+                        showAuthError('Failed to resend verification email: ' + error.message);
+                    }
                 });
             }
             

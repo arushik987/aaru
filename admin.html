@@ -1637,16 +1637,16 @@
 
 
     <script type="module">
-        // Firebase Configuration (Placeholder)
+        // Firebase Configuration
         const firebaseConfig = {
-  apiKey: "AIzaSyCYl_-KPX-kdmQ_I0ChUIEuAvaodoBcYsA",
-  authDomain: "chaudhary-kirana-store.firebaseapp.com",
-  databaseURL: "https://chaudhary-kirana-store-default-rtdb.firebaseio.com",
-  projectId: "chaudhary-kirana-store",
-  storageBucket: "chaudhary-kirana-store.firebasestorage.app",
-  messagingSenderId: "428536683335",
-  appId: "1:428536683335:web:faeccd540d66ed94abca62"
-};
+            apiKey: "AIzaSyCYl_-KPX-kdmQ_I0ChUIEuAvaodoBcYsA",
+            authDomain: "chaudhary-kirana-store.firebaseapp.com",
+            databaseURL: "https://chaudhary-kirana-store-default-rtdb.firebaseio.com",
+            projectId: "chaudhary-kirana-store",
+            storageBucket: "chaudhary-kirana-store.firebasestorage.app",
+            messagingSenderId: "428536683335",
+            appId: "1:428536683335:web:faeccd540d66ed94abca62"
+        };
 
         // Admin Configuration
         const ADMIN_EMAILS = ['buxi@b.in']; // Admin email set
@@ -1939,6 +1939,7 @@
         });
 
         // Function to check if user is admin
+        // Note: Admin panel doesn't require email verification
         function isAdminUser(user) {
             return ADMIN_EMAILS.includes(user.email);
         }
