@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Permissions-Policy" content="unload=*">
     <title>Chaudhary Kirana Store - Online Store</title>
     <!-- Google Fonts: Poppins -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -1882,6 +1883,20 @@
             // Add more as needed, or generate dynamically
         };
 
+        function showCategorySkeleton() {
+            if (categoryBubblesContainer) {
+                categoryBubblesContainer.innerHTML = `
+                    <div class="skeleton-category-container" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 20px 0;">
+                        <div class="skeleton-category-chip" style="width: 80px; height: 35px; border-radius: 20px; background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: skeleton-loading 1.5s infinite;"></div>
+                        <div class="skeleton-category-chip" style="width: 100px; height: 35px; border-radius: 20px; background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: skeleton-loading 1.5s infinite;"></div>
+                        <div class="skeleton-category-chip" style="width: 90px; height: 35px; border-radius: 20px; background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: skeleton-loading 1.5s infinite;"></div>
+                        <div class="skeleton-category-chip" style="width: 85px; height: 35px; border-radius: 20px; background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: skeleton-loading 1.5s infinite;"></div>
+                        <div class="skeleton-category-chip" style="width: 95px; height: 35px; border-radius: 20px; background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: skeleton-loading 1.5s infinite;"></div>
+                    </div>
+                `;
+            }
+        }
+
         function renderCategoryBubbles(categories) {
             categoryBubblesContainer.innerHTML = ''; // Clear existing chips
 
@@ -1948,7 +1963,16 @@
         function showSliderSkeleton() {
             const sliderContainer = document.getElementById('image-slider');
             if (sliderContainer) {
-                sliderContainer.innerHTML = '<div class="skeleton skeleton-slider"></div>';
+                sliderContainer.innerHTML = `
+                    <div class="skeleton-slider-container" style="position: relative; width: 100%; height: 200px; background: var(--surface-color); border-radius: 12px; overflow: hidden;">
+                        <div class="skeleton skeleton-slider" style="width: 100%; height: 100%; background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: skeleton-loading 1.5s infinite;"></div>
+                        <div class="skeleton-slider-dots" style="position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px;">
+                            <div class="skeleton-dot" style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.5);"></div>
+                            <div class="skeleton-dot" style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3);"></div>
+                            <div class="skeleton-dot" style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3);"></div>
+                        </div>
+                    </div>
+                `;
             }
         }
 
@@ -1998,82 +2022,100 @@
         let productGridContainer;
 
         function renderProductGrid(productsToRender, targetContainer = productGridContainer) {
-            targetContainer.innerHTML = ''; // Clear existing products
-            targetContainer.classList.add('product-grid'); // Add grid styling
-
-            if (Object.keys(productsToRender).length === 0) {
-                targetContainer.innerHTML = '<p style="text-align: center; color: var(--muted-color);">No products found in this category.</p>';
+            console.log("renderProductGrid called with:", productsToRender); // Debug log
+            console.log("Target container:", targetContainer); // Debug log
+            
+            if (!targetContainer) {
+                console.error("Product grid container not found!");
                 return;
             }
             
-            // Validate and clean product data to prevent errors
-            const validProducts = {};
-            for (const productId in productsToRender) {
-                const product = productsToRender[productId];
-                if (product && typeof product === 'object') {
-                    // Ensure required fields exist with safe defaults
-                    validProducts[productId] = {
-                        name: product.name || 'Product Name',
-                        price: typeof product.price === 'number' && !isNaN(product.price) ? product.price : 0,
-                        category: product.category || 'Uncategorized',
-                        description: product.description || 'No description available',
-                        imageUrl: product.imageUrl || '',
-                        ...product // Keep any other existing properties
-                    };
+            // Use requestAnimationFrame for smooth rendering
+            requestAnimationFrame(() => {
+                targetContainer.innerHTML = ''; // Clear existing products
+                targetContainer.classList.add('product-grid'); // Add grid styling
+
+                if (Object.keys(productsToRender).length === 0) {
+                    console.log("No products to render, showing empty message"); // Debug log
+                    targetContainer.innerHTML = '<p style="text-align: center; color: var(--muted-color);">No products found in this category.</p>';
+                    return;
                 }
-            }
-            
-                        // Use validated products
-            const productsToProcess = Object.keys(validProducts).length > 0 ? validProducts : productsToRender;
-            
-            for (const productId in productsToProcess) {
-                const product = productsToProcess[productId];
-                const productCard = document.createElement('div');
-                productCard.classList.add('product-card');
-                productCard.dataset.productId = productId;
-
-                productCard.innerHTML = `
-                    <div class="product-card-image-container">
-                        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Crect width='100%25' height='100%25' fill='%23f0f0f0'/%3E%3C/svg%3E" alt="${product.name}" class="product-image">
-                    </div>
-                    <div class="product-card-info">
-                        <div class="product-card-name">${product.name || 'Product Name'}</div>
-                        <div class="product-card-price">₹${(product.price || 0).toFixed(2)}</div>
-                        <div class="product-card-actions">
-                            <button class="icon-btn wishlist-btn"><i class="far fa-heart"></i></button>
-                            <button class="add-to-cart-btn">Add to Cart</button>
-                        </div>
-                    </div>
-                `;
-
-                // Load image with enhanced loading
-                const imgElement = productCard.querySelector('.product-image');
-                loadImageWithFallback(imgElement, product.imageUrl || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDE1MCAxNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIiBmaWxsPSIjRjVGNUY1Ii8+CjxwYXRoIGQ9Ik03NSA3NkM3Ny4wOTExIDc2IDc5IDc0LjA5MTEgNzkgNzJDNzkgNjkuOTA4OSA3Ny4wOTExIDY4IDc1IDY4QzcyLjkwODkgNjggNzEgNjkuOTA4OSA3MSA3MkM3MSA3NC4wOTExIDcyLjkwODkgNzYgNzUgNzZaIiBmaWxsPSIjQ0NDIi8+CjxwYXRoIGQ9Ik03NSA4MEM3OS40MTgzIDgwIDgzIDc2LjQxODMgODMgNzJIMjJDMTIgNzYuNDE4MyAxNS41ODE3IDgwIDIwIDgwWiIgZmlsbD0iI0NDQyIvPgo8L3N2Zz4K');
-
-                productCard.addEventListener('click', (e) => {
-                    if (!e.target.closest('.wishlist-btn') && !e.target.closest('.add-to-cart-btn')) {
-                        openProductDetailModal(productId, product);
+                
+                // Validate and clean product data to prevent errors
+                const validProducts = {};
+                for (const productId in productsToRender) {
+                    const product = productsToRender[productId];
+                    if (product && typeof product === 'object') {
+                        // Ensure required fields exist with safe defaults
+                        validProducts[productId] = {
+                            name: product.name || 'Product Name',
+                            price: typeof product.price === 'number' && !isNaN(product.price) ? product.price : 0,
+                            category: product.category || 'Uncategorized',
+                            description: product.description || 'No description available',
+                            imageUrl: product.imageUrl || '',
+                            ...product // Keep any other existing properties
+                        };
                     }
-                });
+                }
+                
+                // Use validated products
+                const productsToProcess = Object.keys(validProducts).length > 0 ? validProducts : productsToRender;
+                
+                for (const productId in productsToProcess) {
+                    const product = productsToProcess[productId];
+                    const productCard = document.createElement('div');
+                    productCard.classList.add('product-card');
+                    productCard.dataset.productId = productId;
 
-                productCard.querySelector('.wishlist-btn').addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    console.log("Wishlist button clicked for product:", productId); // Debug log
-                    addToWishlist(productId, product);
-                });
+                    productCard.innerHTML = `
+                        <div class="product-card-image-container">
+                            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Crect width='100%25' height='100%25' fill='%23f0f0f0'/%3E%3C/svg%3E" alt="${product.name}" class="product-image">
+                        </div>
+                        <div class="product-card-info">
+                            <div class="product-card-name">${product.name || 'Product Name'}</div>
+                            <div class="product-card-price">₹${(product.price || 0).toFixed(2)}</div>
+                            <div class="product-card-actions">
+                                <button class="icon-btn wishlist-btn"><i class="far fa-heart"></i></button>
+                                <button class="add-to-cart-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                    `;
 
-                productCard.querySelector('.add-to-cart-btn').addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    console.log("Add to cart button clicked for product:", productId); // Debug log
-                    addToCart(productId, product);
-                });
+                    // Load image with enhanced loading
+                    const imgElement = productCard.querySelector('.product-image');
+                    // Use lazy loading for better performance
+                    imgElement.loading = 'lazy';
+                    imgElement.decoding = 'async';
+                    loadImageWithFallback(imgElement, product.imageUrl || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDE1MCAxNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIiBmaWxsPSIjRjVGNUY1Ii8+CjxwYXRoIGQ9Ik03NSA3NkM3Ny4wOTExIDc2IDc5IDc0LjA5MTEgNzkgNzJDNzkgNjkuOTA4OSA3Ny4wOTExIDY4IDc1IDY4QzcyLjkwODkgNjggNzEgNjkuOTA4OSA3MSA3MkM3MSA3NC4wOTExIDcyLjkwODkgNzYgNzUgNzZaIiBmaWxsPSIjQ0NDIi8+CjxwYXRoIGQ9Ik03NSA4MEM3OS40MTgzIDgwIDgzIDc2LjQxODMgODMgNzJIMjJDMTIgNzYuNDE4MyAxNS41ODE3IDgwIDIwIDgwWiIgZmlsbD0iI0NDQyIvPgo8L3N2Zz4K');
 
-                targetContainer.appendChild(productCard);
-            }
+                    productCard.addEventListener('click', (e) => {
+                        if (!e.target.closest('.wishlist-btn') && !e.target.closest('.add-to-cart-btn')) {
+                            openProductDetailModal(productId, product);
+                        }
+                    });
+
+                    productCard.querySelector('.wishlist-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        console.log("Wishlist button clicked for product:", productId); // Debug log
+                        addToWishlist(productId, product);
+                    });
+
+                    productCard.querySelector('.add-to-cart-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        console.log("Add to cart button clicked for product:", productId); // Debug log
+                        addToCart(productId, product);
+                    });
+
+                    targetContainer.appendChild(productCard);
+                }
+            });
         }
 
         // Modified filterProductsByCategory to render the grid
         function filterProductsByCategory() {
+            console.log("filterProductsByCategory called, activeCategory:", activeCategory); // Debug log
+            console.log("allProducts:", allProducts); // Debug log
+            
             const filteredProducts = {};
             if (activeCategory === 'All') {
                 Object.assign(filteredProducts, allProducts);
@@ -2084,18 +2126,85 @@
                     }
                 }
             }
+            console.log("Filtered products:", filteredProducts); // Debug log
             renderProductGrid(filteredProducts);
         }
 
-        // Show skeleton loading initially
-        if (productGridContainer) {
-            showProductSkeleton(productGridContainer, 8);
+        // Show skeleton loading initially - this will be called after DOM is ready
+        function initializeSkeletonLoading() {
+            if (productGridContainer) {
+                console.log("Showing skeleton loading");
+                showProductSkeleton(productGridContainer, 8);
+            } else {
+                console.log("Product grid container not available for skeleton loading");
+                // Try to find it again
+                productGridContainer = document.getElementById('product-grid');
+                if (productGridContainer) {
+                    console.log("Found product grid container on retry");
+                    showProductSkeleton(productGridContainer, 8);
+                }
+            }
         }
 
         // Update onValue for productsRef to also call filterProductsByCategory initially
+        // Use onlyOnce for initial load to prevent multiple renders
         onValue(productsRef, (snapshot) => {
             const data = snapshot.val();
+            console.log("Firebase products data:", data); // Debug log
             allProducts = data || {};
+            console.log("All products stored:", allProducts); // Debug log
+            
+            // If no products found, show a message or create sample data
+            if (Object.keys(allProducts).length === 0) {
+                console.log("No products found in Firebase database");
+                if (productGridContainer) {
+                    // Create some sample products for demonstration
+                    const sampleProducts = {
+                        'sample1': {
+                            name: 'Sample Product 1',
+                            price: 99.99,
+                            category: 'Electronics',
+                            description: 'This is a sample product for demonstration purposes.',
+                            imageUrl: 'https://via.placeholder.com/150x150?text=Sample+1'
+                        },
+                        'sample2': {
+                            name: 'Sample Product 2',
+                            price: 149.99,
+                            category: 'Fashion',
+                            description: 'Another sample product to show the store functionality.',
+                            imageUrl: 'https://via.placeholder.com/150x150?text=Sample+2'
+                        },
+                        'sample3': {
+                            name: 'Sample Product 3',
+                            price: 79.99,
+                            category: 'Home',
+                            description: 'A third sample product for testing purposes.',
+                            imageUrl: 'https://via.placeholder.com/150x150?text=Sample+3'
+                        }
+                    };
+                    
+                    console.log("Using sample products for demonstration");
+                    allProducts = sampleProducts;
+                    
+                    // Show sample data message
+                    const messageDiv = document.createElement('div');
+                    messageDiv.style.cssText = 'text-align: center; padding: 20px; margin-bottom: 20px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 8px; color: #856404;';
+                    messageDiv.innerHTML = `
+                        <strong>Demo Mode:</strong> Showing sample products. Add real products through the admin panel.
+                    `;
+                    productGridContainer.parentNode.insertBefore(messageDiv, productGridContainer);
+                } else {
+                    productGridContainer.innerHTML = `
+                        <div style="text-align: center; padding: 40px; color: var(--muted-color);">
+                            <h3>No Products Available</h3>
+                            <p>No products have been added to the store yet.</p>
+                            <p>Please check back later or contact the store administrator.</p>
+                        </div>
+                    `;
+                    return;
+                }
+            }
+            
             const categories = new Set();
             if (data) {
                 for (const key in data) {
@@ -2104,9 +2213,10 @@
                     }
                 }
             }
+            console.log("Categories found:", Array.from(categories)); // Debug log
             renderCategoryBubbles(Array.from(categories));
             filterProductsByCategory(); // Initial and subsequent product rendering
-        });
+        }, { onlyOnce: false }); // Allow real-time updates but optimize rendering
 
         // --- Product Detail Modal ---
         let productDetailModal, productDetailImage, productDetailName, productDetailPrice, productDetailDescription, productDetailAddToCartBtn, productDetailOrderNowBtn;
@@ -2273,6 +2383,9 @@
             }
         }
 
+        // Performance optimization: Show skeleton loading instead of circular loading
+        let isLoading = true;
+
         // Initialize all DOM elements and functionality when DOM is ready
         document.addEventListener('DOMContentLoaded', () => {
             // Initialize theme functionality
@@ -2326,6 +2439,23 @@
             // Get category and product elements
             categoryBubblesContainer = document.querySelector('#category-bubbles .category-bubbles-container');
             productGridContainer = document.getElementById('product-grid');
+            
+            console.log("Category bubbles container:", categoryBubblesContainer); // Debug log
+            console.log("Product grid container:", productGridContainer); // Debug log
+            
+            if (!productGridContainer) {
+                console.error("Product grid container not found! Looking for element with ID 'product-grid'");
+                // Try alternative selectors
+                productGridContainer = document.querySelector('.product-grid') || document.querySelector('#home .card');
+                console.log("Alternative product grid container:", productGridContainer);
+            }
+            
+            // Initialize skeleton loading after DOM elements are ready
+            initializeSkeletonLoading();
+            
+            // Show skeleton loading for slider and categories
+            showSliderSkeleton();
+            showCategorySkeleton();
             
             // Get header profile elements
             const headerProfileIcon = document.getElementById('header-profile-icon');
@@ -2395,9 +2525,22 @@
                 renderWishlist();
             }
 
-            // Set up search functionality
+            // Hide skeleton loading after everything is initialized
+            setTimeout(() => {
+                isLoading = false;
+                // Skeleton loading will be replaced by actual content automatically
+            }, 2000); // Show skeleton for 2 seconds
+
+            // Set up search functionality with debouncing
+            let searchTimeout;
             if (searchInput) {
-                searchInput.addEventListener('input', performSearch);
+                searchInput.addEventListener('input', (e) => {
+                    // Debounce search to prevent excessive filtering
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(() => {
+                        performSearch();
+                    }, 300); // Wait 300ms after user stops typing
+                });
                 // Show featured products initially when search page loads
                 if (window.location.hash === '#search') {
                     renderFeaturedProducts();
@@ -2462,17 +2605,28 @@
                 });
             }
 
-            // Set up Firebase listeners for cart and wishlist
+            // Set up Firebase listeners for cart and wishlist with throttling
             const user = auth.currentUser;
             if (user) {
+                let cartUpdateTimeout;
+                let wishlistUpdateTimeout;
+                
                 const userCartRef = ref(database, `users/${user.uid}/cart`);
                 onValue(userCartRef, (snapshot) => {
-                    renderCart(); // Re-render cart whenever it changes
+                    // Throttle cart updates to prevent excessive re-renders
+                    clearTimeout(cartUpdateTimeout);
+                    cartUpdateTimeout = setTimeout(() => {
+                        renderCart(); // Re-render cart whenever it changes
+                    }, 100);
                 });
 
                 const userWishlistRef = ref(database, `users/${user.uid}/wishlist`);
                 onValue(userWishlistRef, (snapshot) => {
-                    renderWishlist();
+                    // Throttle wishlist updates to prevent excessive re-renders
+                    clearTimeout(wishlistUpdateTimeout);
+                    wishlistUpdateTimeout = setTimeout(() => {
+                        renderWishlist();
+                    }, 100);
                 });
             }
 

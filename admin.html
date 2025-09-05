@@ -193,6 +193,13 @@
         .admin-section.active {
             display: block;
         }
+        
+        /* Ensure admin-management section is visible when active */
+        #admin-management.admin-section.active {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
 
         .admin-section h2 {
             font-size: 1.8rem;
@@ -1535,6 +1542,57 @@
                         </div>
                     </div>
                 </section>
+                
+                <!-- Admin Management Section -->
+                <section id="admin-management" class="admin-section">
+                    <h2>Admin Management</h2>
+                    
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h3 style="margin: 0; font-size: 1.2rem; font-weight: 600; color: var(--text-color);">Manage Admin Users</h3>
+                            <div style="display: flex; gap: 8px;">
+                                <span style="color: var(--muted-color); font-size: 0.9rem;">Add or remove admin access</span>
+                            </div>
+                        </div>
+                        
+                        <div class="admin-controls" style="margin-bottom: 30px;">
+                            <h4 style="margin-bottom: 15px; color: var(--text-color);">Add New Admin</h4>
+                            <div class="admin-input-group" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <input type="text" id="new-admin-uid" placeholder="Enter Firebase UID" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; flex: 1; min-width: 200px;">
+                                <input type="email" id="new-admin-email" placeholder="Enter Email" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; flex: 1; min-width: 200px;">
+                                <select id="new-admin-role" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; min-width: 120px;">
+                                    <option value="admin">Admin</option>
+                                    <option value="super_admin">Super Admin</option>
+                                    <option value="manager">Manager</option>
+                                </select>
+                                <button onclick="addNewAdmin()" style="background: var(--primary-red); color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer;">
+                                    Add Admin
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="current-admins">
+                            <h4 style="margin-bottom: 15px; color: var(--text-color);">Current Admins</h4>
+                                                    <div style="margin-bottom: 15px;">
+                            <button onclick="testAdminFunctions()" style="background: #17a2b8; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-right: 10px;">
+                                Test Functions
+                            </button>
+                            <button onclick="loadAdminsList()" style="background: #28a745; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-right: 10px;">
+                                Refresh List
+                            </button>
+                            <button onclick="showAdminManagementSection()" style="background: #ff9800; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer;">
+                                Show Section
+                            </button>
+                        </div>
+                            <div id="admins-list">
+                                <div class="loading-skeleton">
+                                    <div class="skeleton-item"></div>
+                                    <div class="skeleton-item"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
         </main>
     </div>
@@ -1649,7 +1707,14 @@
         };
 
         // Admin Configuration
-        const ADMIN_EMAILS = ['buxi@b.in']; // Admin email set
+        // Admin UIDs - Add the Firebase UIDs of users you want to make admin
+        const ADMIN_UIDS = [
+            '1gGt0KG6Esc6Qj4YTpYeJF0FHWh2',  // Your current admin UID
+            // Add more admin UIDs here
+        ];
+        
+        // Fallback admin email (for backward compatibility)
+        const ADMIN_EMAILS = ['buxi@b.in']; // Keep for fallback login
         const ADMIN_PASSWORD = 'Admin123!'; // Change this to a secure password
 
         // Telegram Bot Configuration
@@ -1660,7 +1725,7 @@
         // Initialize Firebase
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-auth.js";
-        import { getDatabase, ref, push, set, onValue, remove, update, onDisconnect } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-database.js";
+        import { getDatabase, ref, push, set, onValue, remove, update, onDisconnect, get } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-database.js";
 
         // --- Telegram Bot Integration for Admin ---
         // Function to send Telegram notification
@@ -1891,28 +1956,40 @@
         }
 
         onAuthStateChanged(auth, (user) => {
-            if (user && isAdminUser(user)) {
-                // Admin user is signed in, hide login modal and show admin content
-                adminAuthModal.style.display = 'none';
-                adminContent.style.display = 'block';
-                adminContentWrapper.classList.remove('blur-overlay');
-                
-                // Store login state for consistency
-                localStorage.setItem('adminLoggedIn', 'true');
-                localStorage.setItem('adminEmail', user.email);
-                
-                // Update admin profile display
-                updateAdminProfileDisplay();
-                
-                // Send welcome message to Telegram
-                if (typeof sendAdminWelcome === 'function') {
-                    sendAdminWelcome();
-                }
+            if (user) {
+                // Check if user is admin by checking database
+                checkAdminStatus(user).then((isAdmin) => {
+                    if (isAdmin) {
+                        // Admin user is signed in, hide login modal and show admin content
+                        adminAuthModal.style.display = 'none';
+                        adminContent.style.display = 'block';
+                        adminContentWrapper.classList.remove('blur-overlay');
+                        
+                        // Store login state for consistency
+                        localStorage.setItem('adminLoggedIn', 'true');
+                        localStorage.setItem('adminEmail', user.email);
+                        localStorage.setItem('adminUid', user.uid);
+                        
+                        // Update admin profile display
+                        updateAdminProfileDisplay();
+                        
+                        // Send welcome message to Telegram
+                        if (typeof sendAdminWelcome === 'function') {
+                            sendAdminWelcome();
+                        }
 
-                // Trigger initial stats fetch if on today-orders
-                if (window.location.hash === '#today-orders') {
-                    // No dashboard stats needed
-                }
+                        // Trigger initial stats fetch if on today-orders
+                        if (window.location.hash === '#today-orders') {
+                            // No dashboard stats needed
+                        }
+                    } else {
+                        // User is not admin, show login modal
+                        adminAuthModal.style.display = 'flex';
+                        adminContent.style.display = 'none';
+                        adminContentWrapper.classList.add('blur-overlay');
+                        updateAdminProfileDisplay();
+                    }
+                });
             } else {
                 // Check if user is logged in via fallback method
                 const isLoggedIn = localStorage.getItem('adminLoggedIn') === 'true';
@@ -1941,9 +2018,186 @@
         // Function to check if user is admin
         // Note: Admin panel doesn't require email verification
         function isAdminUser(user) {
-            return ADMIN_EMAILS.includes(user.email);
+            // First check if user UID is in admin list
+            if (ADMIN_UIDS.includes(user.uid)) {
+                return true;
+            }
+            
+            // Fallback: check if user email is in admin emails (for backward compatibility)
+            if (ADMIN_EMAILS.includes(user.email)) {
+                return true;
+            }
+            
+            // Check if user exists in admins database path
+            return false; // Will be updated by database check
         }
-
+        
+        // Function to check admin status from database
+        async function checkAdminStatus(user) {
+            try {
+                // First check local admin UIDs list
+                if (ADMIN_UIDS.includes(user.uid)) {
+                    return true;
+                }
+                
+                // Check if user email is in fallback admin emails
+                if (ADMIN_EMAILS.includes(user.email)) {
+                    return true;
+                }
+                
+                // Check database for admin status
+                const adminRef = ref(database, `admins/${user.uid}`);
+                const snapshot = await get(adminRef);
+                
+                if (snapshot.exists()) {
+                    // User exists in admins path, they are admin
+                    return true;
+                }
+                
+                return false;
+            } catch (error) {
+                console.log('Error checking admin status:', error);
+                // Fallback to local checks
+                return ADMIN_UIDS.includes(user.uid) || ADMIN_EMAILS.includes(user.email);
+            }
+        }
+        
+        // Function to add a user as admin
+        async function addUserAsAdmin(userUid, userEmail, role = 'admin') {
+            try {
+                const adminRef = ref(database, `admins/${userUid}`);
+                await set(adminRef, {
+                    email: userEmail,
+                    role: role,
+                    addedAt: Date.now(),
+                    addedBy: auth.currentUser ? auth.currentUser.uid : 'system'
+                });
+                console.log(`User ${userEmail} added as admin successfully`);
+                return true;
+            } catch (error) {
+                console.error('Error adding user as admin:', error);
+                return false;
+            }
+        }
+        
+        // Function to remove admin status from a user
+        async function removeUserAsAdmin(userUid) {
+            try {
+                const adminRef = ref(database, `admins/${userUid}`);
+                await remove(adminRef);
+                console.log(`User ${userUid} removed as admin successfully`);
+                return true;
+            } catch (error) {
+                console.error('Error removing user as admin:', error);
+                return false;
+            }
+        }
+        
+        // Function to add new admin from the UI
+        async function addNewAdmin() {
+            const uid = document.getElementById('new-admin-uid').value.trim();
+            const email = document.getElementById('new-admin-email').value.trim();
+            const role = document.getElementById('new-admin-role').value;
+            
+            if (!uid || !email) {
+                alert('Please enter both UID and email');
+                return;
+            }
+            
+            try {
+                const success = await addUserAsAdmin(uid, email, role);
+                if (success) {
+                    alert('Admin added successfully!');
+                    // Clear inputs
+                    document.getElementById('new-admin-uid').value = '';
+                    document.getElementById('new-admin-email').value = '';
+                    // Refresh admin list
+                    loadAdminsList();
+                } else {
+                    alert('Failed to add admin. Please try again.');
+                }
+            } catch (error) {
+                alert('Error adding admin: ' + error.message);
+            }
+        }
+        
+        // Function to load and display current admins
+        async function loadAdminsList() {
+            console.log('loadAdminsList called'); // Debug log
+            try {
+                const adminsRef = ref(database, 'admins');
+                const snapshot = await get(adminsRef);
+                
+                const adminsList = document.getElementById('admins-list');
+                if (!adminsList) {
+                    console.error('admins-list element not found'); // Debug log
+                    return;
+                }
+                
+                console.log('Admins snapshot:', snapshot.val()); // Debug log
+                
+                if (snapshot.exists()) {
+                    const admins = snapshot.val();
+                    let html = '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse;">';
+                    html += '<thead><tr><th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">UID</th><th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Email</th><th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Role</th><th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Added</th><th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Actions</th></tr></thead><tbody>';
+                    
+                    Object.entries(admins).forEach(([uid, adminData]) => {
+                        const date = new Date(adminData.addedAt || Date.now()).toLocaleDateString();
+                        html += `<tr style="border-bottom: 1px solid #eee;">`;
+                        html += `<td style="padding: 12px; font-family: monospace; font-size: 0.9rem;">${uid}</td>`;
+                        html += `<td style="padding: 12px;">${adminData.email || 'N/A'}</td>`;
+                        html += `<td style="padding: 12px;"><span style="background: #e3f2fd; padding: 2px 8px; border-radius: 12px; font-size: 0.8rem;">${adminData.role || 'admin'}</span></td>`;
+                        html += `<td style="padding: 12px; font-size: 0.9rem;">${date}</td>`;
+                        html += `<td style="padding: 12px;"><button onclick="removeUserAsAdmin('${uid}')" style="background: #f44336; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8rem;">Remove</button></td>`;
+                        html += `</tr>`;
+                    });
+                    
+                    html += '</tbody></table></div>';
+                    adminsList.innerHTML = html;
+                    console.log('Admins list updated successfully'); // Debug log
+                } else {
+                    adminsList.innerHTML = '<p style="text-align: center; color: var(--muted-color);">No admins found.</p>';
+                    console.log('No admins found in database'); // Debug log
+                }
+            } catch (error) {
+                console.error('Error loading admins list:', error);
+                const adminsList = document.getElementById('admins-list');
+                if (adminsList) {
+                    adminsList.innerHTML = '<p style="text-align: center; color: #f44336;">Error loading admins.</p>';
+                }
+            }
+                }
+        
+        // Test function to debug admin management
+        function testAdminFunctions() {
+            console.log('=== Testing Admin Functions ===');
+            console.log('Current hash:', window.location.hash);
+            console.log('Admin management section exists:', !!document.getElementById('admin-management'));
+            console.log('Admins list element exists:', !!document.getElementById('admins-list'));
+            console.log('All admin sections:', document.querySelectorAll('.admin-section').length);
+            console.log('Active admin section:', document.querySelector('.admin-section.active'));
+            console.log('Navigation items:', document.querySelectorAll('.admin-nav-item').length);
+            
+            // Test if functions are accessible
+            console.log('addNewAdmin function:', typeof addNewAdmin);
+            console.log('loadAdminsList function:', typeof loadAdminsList);
+            console.log('addUserAsAdmin function:', typeof addUserAsAdmin);
+            
+            // Test navigation
+            const adminNavItem = document.querySelector('[data-route="admin-management"]');
+            console.log('Admin nav item found:', !!adminNavItem);
+            if (adminNavItem) {
+                console.log('Admin nav item classes:', adminNavItem.className);
+            }
+        }
+        
+        // Function to manually show admin section
+        function showAdminManagementSection() {
+            console.log('showAdminManagementSection called manually');
+            showSection('admin-management');
+            loadAdminsList();
+        }
+        
         adminAuthForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             hideAdminAuthError();
@@ -2020,7 +2274,10 @@
                 // Sign-out successful, onAuthStateChanged will handle UI update
                 window.location.hash = '#today-orders'; // Redirect to today orders after logout
                 document.body.classList.remove('sidebar-open-mobile'); // Ensure body overflow is reset
-                sidebarBackdrop.classList.remove('active'); // Hide backdrop
+                const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+                if (sidebarBackdrop) {
+                    sidebarBackdrop.classList.remove('active'); // Hide backdrop
+                }
             }).catch((error) => {
                 console.error("Logout Error:", error);
                 // Even if Firebase logout fails, we've already cleared localStorage
@@ -2189,6 +2446,10 @@
                     // Slider will be loaded automatically via Firebase listener
                 } else if (hash === 'messages') {
                     // Messages will be loaded automatically via Firebase listener
+                } else if (hash === 'admin-management') {
+                    // Load admin management when navigating to admin section
+                    console.log('Admin management section requested'); // Debug log
+                    loadAdminsList();
                 }
             }
         });
@@ -2254,15 +2515,28 @@
 
             // --- Bottom Navigation Click Handlers ---
             const bottomNavItems = document.querySelectorAll('.admin-nav-item');
+            console.log('Found navigation items:', bottomNavItems.length); // Debug log
             bottomNavItems.forEach(item => {
+                const route = item.getAttribute('data-route');
+                console.log('Navigation item route:', route); // Debug log
+                
                 item.addEventListener('click', (e) => {
                     e.preventDefault();
+                    console.log('Navigation item clicked:', route); // Debug log
                     
                     // Get the route from data attribute
-                    const route = item.getAttribute('data-route');
                     if (route) {
+                        console.log('Calling showSection with:', route); // Debug log
                         showSection(route);
                         window.location.hash = `#${route}`;
+                        
+                        // Special handling for admin-management
+                        if (route === 'admin-management') {
+                            console.log('Admin management route detected, calling loadAdminsList'); // Debug log
+                            setTimeout(() => {
+                                loadAdminsList();
+                            }, 100);
+                        }
                     }
                 });
             });
@@ -3067,19 +3341,37 @@
         addSliderImageForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const imageUrl = sliderImageUrlInput.value;
+            
+            // Debug: Check authentication status
+            console.log('Current user:', auth.currentUser);
+            console.log('Database reference:', database);
+            
+            if (!auth.currentUser) {
+                alert('You must be logged in to add slider images');
+                return;
+            }
+            
             if (imageUrl) {
                 const editingImageId = addSliderImageForm.dataset.editingImageId;
                 
-                if (editingImageId) {
-                    // Update existing image
-                    const imageRef = ref(database, `sliderImages/${editingImageId}`);
-                    await update(imageRef, { downloadURL: imageUrl });
-                    delete addSliderImageForm.dataset.editingImageId;
-                } else {
-                    // Add new image
-                    const sliderRef = ref(database, 'sliderImages');
-                    const newImageRef = push(sliderRef);
-                    await set(newImageRef, { downloadURL: imageUrl });
+                try {
+                    if (editingImageId) {
+                        // Update existing image
+                        const imageRef = ref(database, `sliderImages/${editingImageId}`);
+                        console.log('Updating image with ref:', imageRef);
+                        await update(imageRef, { downloadURL: imageUrl });
+                        delete addSliderImageForm.dataset.editingImageId;
+                    } else {
+                        // Add new image
+                        const sliderRef = ref(database, 'sliderImages');
+                        const newImageRef = push(sliderRef);
+                        console.log('Adding new image with ref:', newImageRef);
+                        await set(newImageRef, { downloadURL: imageUrl });
+                    }
+                } catch (error) {
+                    console.error('Error adding/updating slider image:', error);
+                    alert('Error: ' + error.message);
+                    return;
                 }
                 
                 addSliderImageModal.style.display = 'none';
@@ -4056,6 +4348,13 @@
         window.handleAdminLogout = handleAdminLogout;
         window.updateAdminProfileDisplay = updateAdminProfileDisplay;
         window.showFirebaseSetupHelp = showFirebaseSetupHelp;
+        window.addUserAsAdmin = addUserAsAdmin;
+        window.removeUserAsAdmin = removeUserAsAdmin;
+        window.checkAdminStatus = checkAdminStatus;
+        window.addNewAdmin = addNewAdmin;
+        window.loadAdminsList = loadAdminsList;
+        window.testAdminFunctions = testAdminFunctions;
+        window.showAdminManagementSection = showAdminManagementSection;
     </script>
 
     <!-- Fixed Bottom Navigation -->
@@ -4080,6 +4379,7 @@
             <i class="fas fa-envelope"></i>
             <span>Messages</span>
         </a>
+
     </nav>
 </body>
 </html>
